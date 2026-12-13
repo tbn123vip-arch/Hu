@@ -1,0 +1,1295 @@
+-- BẢO NAM DZ HUB - MINECRAFT FONT + MUSIC PLAYER + ESP COLOR + ABOUT + FULL FEATURES
+
+-- Services
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
+local Workspace        = game:GetService("Workspace")
+local TweenService     = game:GetService("TweenService")
+local CoreGui          = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local mouse  = player:GetMouse()
+local camera = Workspace.CurrentCamera
+
+-- Cấu hình Wallhop mặc định
+getgenv().Wallhop_Config = {
+	wallCheckDistance = 2.5,
+	jumpCooldown      = 0.3,
+	flickAngle        = 60,
+	flickDuration     = 0.25,
+	autoWallHop       = false,
+	requireVertical   = true,
+	sampleBand        = 1.2,
+	sampleCount       = 9,
+	seamTolerance     = 0.6,
+	directions        = 8,
+}
+
+-- Biến trạng thái Menu & Chức năng
+local menuOpen        = true
+local tweenSpeed      = 0.25
+local tpToolEnabled   = false
+local cameraFlickMode = false
+local wallhopMode     = "NONE"
+
+-- Biến nhân vật
+local noclipEnabled    = false
+local flyEnabled       = false
+local flySpeed         = 50
+local customJumpPower  = 50
+local jumpLockEnabled  = false
+local flyBV, flyBG
+
+-- Biến cấu hình & Màu sắc ESP
+local espConfig = {
+	highlight = false,
+	box       = false,
+	health    = false,
+	tracer    = false,
+	color     = Color3.fromRGB(220, 45, 65),
+	rainbow   = false,
+}
+
+-- Danh sách Nhạc Nền theo yêu cầu
+local MUSIC_LIST = {
+	{ name = "Nhạc Mặc Định (VIP)",              id = "121056079209675" },
+	{ name = "Thiếu Niên Hoa Hồng",              id = "9624961260891"   },
+	{ name = "Electrosouls",                     id = "84905694191715"  },
+	{ name = "Relaxed Scene",                    id = "1848354536"      },
+	{ name = "COOL HARDTEKK (Dam Dam Dudi)",     id = "90851490275942"  },
+	{ name = "FBI Open Up",                      id = "102865919016574" },
+	{ name = "Hey! Listen!",                     id = "106696662444015" },
+	{ name = "Rickroll",                         id = "6717888117"      },
+	{ name = "Clash Royale - King Laugh",        id = "114072050006157" },
+	{ name = "Bing Chilling",                    id = "7486914328"      },
+	{ name = "Renai Circulation (恋愛サーキュレーション)", id = "8494188412"      },
+	{ name = "Đừng Đóng Vai Anh",                id = "133758365650956" },
+	{ name = "Nhạc Buồn (waffles.for.life)",     id = "12633682497062"  },
+	{ name = "Waffles Life (DJ YANG2 REMIX)",    id = "115189039255362" },
+	{ name = "Low Control (Bản Funk)",           id = "107605105635830" },
+	{ name = "Low Control (Bản 2)",              id = "110919391228823" },
+}
+
+local MENU_WIDTH  = 445
+local MENU_HEIGHT = 285
+local BAR_HEIGHT  = 38
+
+-- ==========================================
+-- 1. KHỞI TẠO UI & ÂM THANH
+-- ==========================================
+local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or player:WaitForChild("PlayerGui")
+if guiParent:FindFirstChild("BaoNamDzHub") then
+	guiParent.BaoNamDzHub:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BaoNamDzHub"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = guiParent
+
+local bgMusic = Instance.new("Sound")
+bgMusic.Name = "HubMusic"
+bgMusic.SoundId = "rbxassetid://121056079209675"
+bgMusic.Volume = 1
+bgMusic.Looped = true
+bgMusic.Parent = screenGui
+
+-- ==========================================
+-- 2. HỆ THỐNG TOOL DỊCH CHUYỂN & JERK TOOL
+-- ==========================================
+local function giveTeleportTool()
+	if not tpToolEnabled then return end
+	local backpack = player:FindFirstChild("Backpack")
+	local char = player.Character
+	if not backpack or not char then return end
+	if backpack:FindFirstChild("Click TP") or char:FindFirstChild("Click TP") then return end
+
+	local tool = Instance.new("Tool")
+	tool.Name = "Click TP"
+	tool.RequiresHandle = false
+	tool.CanBeDropped = false
+	tool.ToolTip = "Chạm/bấm vào nơi muốn dịch chuyển"
+
+	tool.Activated:Connect(function()
+		local targetPos = mouse.Hit.Position
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and targetPos then
+			hrp.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0))
+		end
+	end)
+
+	tool.Parent = backpack
+end
+
+local function removeTeleportTool()
+	local backpack = player:FindFirstChild("Backpack")
+	local char = player.Character
+	if backpack and backpack:FindFirstChild("Click TP") then backpack["Click TP"]:Destroy() end
+	if char and char:FindFirstChild("Click TP") then char["Click TP"]:Destroy() end
+end
+
+local function giveJerkTool()
+	local char = player.Character or player.CharacterAdded:Wait()
+	local hum = char:WaitForChild("Humanoid")
+	local backpack = player:WaitForChild("Backpack")
+
+	for _, v in ipairs(backpack:GetChildren()) do
+		if v.Name == "Jerk Off" then v:Destroy() end
+	end
+	for _, v in ipairs(char:GetChildren()) do
+		if v.Name == "Jerk Off" then v:Destroy() end
+	end
+
+	local isR15 = (hum.RigType == Enum.HumanoidRigType.R15)
+	local animId = isR15 and "rbxassetid://698251653" or "rbxassetid://148840371"
+
+	local tool = Instance.new("Tool")
+	tool.Name = "Jerk Off"
+	tool.RequiresHandle = false
+	tool.CanBeDropped = false
+	tool.Parent = backpack
+
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animId
+	local track = hum:LoadAnimation(anim)
+	track.Priority = Enum.AnimationPriority.Action4
+
+	local active = false
+	local conn = nil
+
+	tool.Activated:Connect(function()
+		active = not active
+		if active then
+			track:Play()
+			track:AdjustSpeed(0)
+			local t = 0
+			conn = RunService.Heartbeat:Connect(function(dt)
+				t = t + dt * (isR15 and 4 or 8)
+				local wave = (math.sin(t) + 1) / 2
+				track.TimePosition = isR15 and (0.2 + wave * 0.4) or (0.1 + wave * 0.3)
+			end)
+		else
+			if conn then conn:Disconnect() end
+			track:Stop()
+		end
+	end)
+
+	tool.Unequipped:Connect(function()
+		active = false
+		if conn then conn:Disconnect() end
+		track:Stop()
+	end)
+end
+
+-- ==========================================
+-- 3. HỆ THỐNG FLY (BAY)
+-- ==========================================
+local function stopFly()
+	if flyBV then flyBV:Destroy() flyBV = nil end
+	if flyBG then flyBG:Destroy() flyBG = nil end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then hum.PlatformStand = false end
+end
+
+local function startFly()
+	stopFly()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum then return end
+
+	hum.PlatformStand = true
+
+	flyBG = Instance.new("BodyGyro")
+	flyBG.P = 9e4
+	flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+	flyBG.CFrame = hrp.CFrame
+	flyBG.Parent = hrp
+
+	flyBV = Instance.new("BodyVelocity")
+	flyBV.Velocity = Vector3.new(0, 0, 0)
+	flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+	flyBV.Parent = hrp
+end
+
+-- ==========================================
+-- 4. GIAO DIỆN CHÍNH & NÚT CON MẮT ẨN/HIỆN
+-- ==========================================
+local floatingEyeBtn = Instance.new("ImageButton")
+floatingEyeBtn.Name = "FloatingEye"
+floatingEyeBtn.Size = UDim2.new(0, 44, 0, 44)
+floatingEyeBtn.Position = UDim2.new(0.05, 0, 0.2, 0)
+floatingEyeBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+floatingEyeBtn.BackgroundTransparency = 0.2
+floatingEyeBtn.Image = "rbxassetid://6031075938"
+floatingEyeBtn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+floatingEyeBtn.Visible = false
+floatingEyeBtn.Active = true
+floatingEyeBtn.Draggable = true
+floatingEyeBtn.ZIndex = 20
+floatingEyeBtn.Parent = screenGui
+Instance.new("UICorner", floatingEyeBtn).CornerRadius = UDim.new(1, 0)
+
+local eyeStroke = Instance.new("UIStroke")
+eyeStroke.Color = Color3.fromRGB(220, 45, 65)
+eyeStroke.Thickness = 1.5
+eyeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+eyeStroke.Parent = floatingEyeBtn
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, MENU_WIDTH, 0, MENU_HEIGHT)
+mainFrame.Position = UDim2.new(0.5, -MENU_WIDTH/2, 0.5, -MENU_HEIGHT/2)
+mainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.ZIndex = 2
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 8)
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(70, 70, 85)
+mainStroke.Thickness = 1
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+mainStroke.Parent = mainFrame
+
+local bgImage = Instance.new("ImageLabel")
+bgImage.Name = "BackgroundArt"
+bgImage.Size = UDim2.new(1, 0, 1, 0)
+bgImage.BackgroundTransparency = 1
+bgImage.Image = "rbxthumb://type=Asset&id=91151272384272&w=420&h=420"
+bgImage.ImageTransparency = 0.32
+bgImage.ScaleType = Enum.ScaleType.Crop
+bgImage.ZIndex = 2
+bgImage.Parent = mainFrame
+Instance.new("UICorner", bgImage).CornerRadius = UDim.new(0, 8)
+
+local darkOverlay = Instance.new("Frame")
+darkOverlay.Size = UDim2.new(1, 0, 1, 0)
+darkOverlay.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+darkOverlay.BackgroundTransparency = 0.52
+darkOverlay.BorderSizePixel = 0
+darkOverlay.ZIndex = 3
+darkOverlay.Parent = mainFrame
+Instance.new("UICorner", darkOverlay).CornerRadius = UDim.new(0, 8)
+
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, BAR_HEIGHT)
+topBar.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+topBar.BackgroundTransparency = 0.45
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 4
+topBar.Parent = mainFrame
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 8)
+
+-- Tên Script dùng Font kiểu Minecraft (Arcade)
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0, 175, 1, 0)
+titleLabel.Position = UDim2.new(0, 14, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Bảo Nam Dz"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.Font = Enum.Font.Arcade -- Font pixel kiểu Minecraft
+titleLabel.TextSize = 18
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 5
+titleLabel.Parent = topBar
+
+local badge = Instance.new("TextLabel")
+badge.Size = UDim2.new(0, 58, 0, 18)
+badge.Position = UDim2.new(0, 182, 0.5, -9)
+badge.BackgroundColor3 = Color3.fromRGB(220, 45, 65)
+badge.BackgroundTransparency = 0.15
+badge.Text = "VIP Hub"
+badge.TextColor3 = Color3.fromRGB(255, 255, 255)
+badge.Font = Enum.Font.GothamBold
+badge.TextSize = 10
+badge.ZIndex = 5
+badge.Parent = topBar
+Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 5)
+
+local hideEyeBtn = Instance.new("ImageButton")
+hideEyeBtn.Size = UDim2.new(0, 26, 0, 26)
+hideEyeBtn.Position = UDim2.new(1, -68, 0.5, -13)
+hideEyeBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+hideEyeBtn.BackgroundTransparency = 0.45
+hideEyeBtn.Image = "rbxassetid://6031075938"
+hideEyeBtn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+hideEyeBtn.ZIndex = 5
+hideEyeBtn.Parent = topBar
+Instance.new("UICorner", hideEyeBtn).CornerRadius = UDim.new(0, 6)
+
+local toggleMenuBtn = Instance.new("TextButton")
+toggleMenuBtn.Size = UDim2.new(0, 26, 0, 26)
+toggleMenuBtn.Position = UDim2.new(1, -36, 0.5, -13)
+toggleMenuBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+toggleMenuBtn.BackgroundTransparency = 0.45
+toggleMenuBtn.Text = "-"
+toggleMenuBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleMenuBtn.Font = Enum.Font.GothamBold
+toggleMenuBtn.TextSize = 16
+toggleMenuBtn.ZIndex = 5
+toggleMenuBtn.Parent = topBar
+Instance.new("UICorner", toggleMenuBtn).CornerRadius = UDim.new(0, 6)
+
+hideEyeBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+	floatingEyeBtn.Visible = true
+end)
+
+floatingEyeBtn.MouseButton1Click:Connect(function()
+	floatingEyeBtn.Visible = false
+	mainFrame.Visible = true
+end)
+
+-- Thanh Sidebar bên trái (4 Tabs: Chức Năng, Nhạc Nền, Cài Đặt, About)
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 115, 1, -BAR_HEIGHT)
+sidebar.Position = UDim2.new(0, 0, 0, BAR_HEIGHT)
+sidebar.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+sidebar.BackgroundTransparency = 0.55
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 3
+sidebar.Parent = mainFrame
+
+local sideLine = Instance.new("Frame")
+sideLine.Size = UDim2.new(0, 1, 1, 0)
+sideLine.Position = UDim2.new(1, 0, 0, 0)
+sideLine.BackgroundColor3 = Color3.fromRGB(90, 90, 110)
+sideLine.BackgroundTransparency = 0.6
+sideLine.BorderSizePixel = 0
+sideLine.ZIndex = 4
+sideLine.Parent = sidebar
+
+-- Khung nội dung
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1, -116, 1, -BAR_HEIGHT)
+contentArea.Position = UDim2.new(0, 116, 0, BAR_HEIGHT)
+contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = 3
+contentArea.Parent = mainFrame
+
+local function createPage(canvasHeight, isVisible)
+	local p = Instance.new("ScrollingFrame")
+	p.Size = UDim2.new(1, 0, 1, 0)
+	p.BackgroundTransparency = 1
+	p.ScrollBarThickness = 3
+	p.CanvasSize = UDim2.new(0, 0, 0, canvasHeight)
+	p.Visible = isVisible
+	p.ZIndex = 4
+	p.Parent = contentArea
+	return p
+end
+
+local mainPage     = createPage(170, true)
+local musicPage    = createPage(80 + #MUSIC_LIST * 40, false)
+local settingsPage = createPage(710, false)
+local aboutPage    = createPage(220, false)
+
+local allPages = { mainPage, musicPage, settingsPage, aboutPage }
+local allTabBtns = {}
+
+local function createTabButton(text, order, targetPage)
+	local tabBtn = Instance.new("TextButton")
+	tabBtn.Size = UDim2.new(1, -14, 0, 32)
+	tabBtn.Position = UDim2.new(0, 7, 0, 10 + (order - 1) * 38)
+	tabBtn.BackgroundColor3 = (order == 1) and Color3.fromRGB(220, 45, 65) or Color3.fromRGB(30, 30, 38)
+	tabBtn.BackgroundTransparency = (order == 1) and 0.35 or 0.65
+	tabBtn.Text = "  " .. text
+	tabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tabBtn.Font = Enum.Font.GothamSemibold
+	tabBtn.TextSize = 12
+	tabBtn.TextXAlignment = Enum.TextXAlignment.Left
+	tabBtn.ZIndex = 5
+	tabBtn.Parent = sidebar
+	Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 6)
+
+	table.insert(allTabBtns, tabBtn)
+
+	tabBtn.MouseButton1Click:Connect(function()
+		for _, pg in ipairs(allPages) do pg.Visible = false end
+		for _, btn in ipairs(allTabBtns) do
+			btn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+			btn.BackgroundTransparency = 0.65
+		end
+		targetPage.Visible = true
+		tabBtn.BackgroundColor3 = Color3.fromRGB(220, 45, 65)
+		tabBtn.BackgroundTransparency = 0.35
+	end)
+
+	return tabBtn
+end
+
+createTabButton("⚡ Chức Năng", 1, mainPage)
+createTabButton("🎵 Nhạc Nền",  2, musicPage)
+createTabButton("⚙️ Cài Đặt",   3, settingsPage)
+createTabButton("ℹ️ About",     4, aboutPage)
+
+-- ==========================================
+-- HÀM TẠO CÁC DÒNG TRONG MENU
+-- ==========================================
+local function createSectionTitle(parent, titleText, yPos)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -20, 0, 20)
+	lbl.Position = UDim2.new(0, 12, 0, yPos)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = titleText
+	lbl.TextColor3 = Color3.fromRGB(220, 45, 65)
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = parent
+end
+
+local function createToggleRow(parent, labelText, yPos, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -20, 0, 36)
+	row.Position = UDim2.new(0, 10, 0, yPos)
+	row.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+	row.BackgroundTransparency = 0.62
+	row.ZIndex = 5
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+	local rowStroke = Instance.new("UIStroke")
+	rowStroke.Color = Color3.fromRGB(110, 110, 130)
+	rowStroke.Thickness = 0.8
+	rowStroke.Transparency = 0.65
+	rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rowStroke.Parent = row
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -65, 1, 0)
+	lbl.Position = UDim2.new(0, 10, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(250, 250, 255)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = row
+
+	local switchBg = Instance.new("TextButton")
+	switchBg.Size = UDim2.new(0, 40, 0, 20)
+	switchBg.Position = UDim2.new(1, -50, 0.5, -10)
+	switchBg.BackgroundColor3 = Color3.fromRGB(55, 55, 68)
+	switchBg.BackgroundTransparency = 0.25
+	switchBg.Text = ""
+	switchBg.AutoButtonColor = false
+	switchBg.ZIndex = 6
+	switchBg.Parent = row
+	Instance.new("UICorner", switchBg).CornerRadius = UDim.new(1, 0)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.new(0, 16, 0, 16)
+	knob.Position = UDim2.new(0, 2, 0.5, -8)
+	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	knob.ZIndex = 7
+	knob.Parent = switchBg
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	local state = false
+	local function setVisualState(newState)
+		state = newState
+		local targetColor = state and Color3.fromRGB(220, 45, 65) or Color3.fromRGB(55, 55, 68)
+		local targetPos   = state and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
+		TweenService:Create(switchBg, TweenInfo.new(0.18), { BackgroundColor3 = targetColor }):Play()
+		TweenService:Create(knob, TweenInfo.new(0.18), { Position = targetPos }):Play()
+	end
+
+	switchBg.MouseButton1Click:Connect(function()
+		setVisualState(not state)
+		callback(state)
+	end)
+
+	return setVisualState
+end
+
+local function createActionRow(parent, labelText, btnText, yPos, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -20, 0, 36)
+	row.Position = UDim2.new(0, 10, 0, yPos)
+	row.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+	row.BackgroundTransparency = 0.62
+	row.ZIndex = 5
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+	local rowStroke = Instance.new("UIStroke")
+	rowStroke.Color = Color3.fromRGB(110, 110, 130)
+	rowStroke.Thickness = 0.8
+	rowStroke.Transparency = 0.65
+	rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rowStroke.Parent = row
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -85, 1, 0)
+	lbl.Position = UDim2.new(0, 10, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(250, 250, 255)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
+	lbl.ZIndex = 6
+	lbl.Parent = row
+
+	local actBtn = Instance.new("TextButton")
+	actBtn.Size = UDim2.new(0, 64, 0, 24)
+	actBtn.Position = UDim2.new(1, -72, 0.5, -12)
+	actBtn.BackgroundColor3 = Color3.fromRGB(220, 45, 65)
+	actBtn.BackgroundTransparency = 0.2
+	actBtn.Text = btnText
+	actBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	actBtn.Font = Enum.Font.GothamBold
+	actBtn.TextSize = 11
+	actBtn.ZIndex = 6
+	actBtn.Parent = row
+	Instance.new("UICorner", actBtn).CornerRadius = UDim.new(0, 6)
+
+	actBtn.MouseButton1Click:Connect(function()
+		callback(actBtn)
+	end)
+
+	return actBtn
+end
+
+local function createInputRow(parent, labelText, defaultVal, yPos, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -20, 0, 36)
+	row.Position = UDim2.new(0, 10, 0, yPos)
+	row.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+	row.BackgroundTransparency = 0.62
+	row.ZIndex = 5
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+	local rowStroke = Instance.new("UIStroke")
+	rowStroke.Color = Color3.fromRGB(110, 110, 130)
+	rowStroke.Thickness = 0.8
+	rowStroke.Transparency = 0.65
+	rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rowStroke.Parent = row
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -75, 1, 0)
+	lbl.Position = UDim2.new(0, 10, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(250, 250, 255)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 6
+	lbl.Parent = row
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0, 52, 0, 24)
+	box.Position = UDim2.new(1, -60, 0.5, -12)
+	box.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+	box.BackgroundTransparency = 0.3
+	box.Text = tostring(defaultVal)
+	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.ClearTextOnFocus = false
+	box.ZIndex = 6
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+	box.FocusLost:Connect(function()
+		callback(box)
+	end)
+end
+
+-- ==========================================
+-- TAB 1: CHỨC NĂNG
+-- ==========================================
+local setFastVisual, setSlowVisual
+
+setFastVisual = createToggleRow(mainPage, "Wallhop Nhanh (0.1s)", 10, function(isOn)
+	if isOn then
+		wallhopMode = "FAST"
+		setSlowVisual(false)
+		getgenv().Wallhop_Config.autoWallHop   = true
+		getgenv().Wallhop_Config.jumpCooldown  = 0.1
+		getgenv().Wallhop_Config.flickDuration = 0.08
+		getgenv().Wallhop_Config.flickAngle    = 60
+	else
+		if wallhopMode == "FAST" then
+			wallhopMode = "NONE"
+			getgenv().Wallhop_Config.autoWallHop = false
+		end
+	end
+end)
+
+setSlowVisual = createToggleRow(mainPage, "Wallhop Tự Nhiên (Gốc)", 54, function(isOn)
+	if isOn then
+		wallhopMode = "SLOW"
+		setFastVisual(false)
+		getgenv().Wallhop_Config.autoWallHop   = true
+		getgenv().Wallhop_Config.jumpCooldown  = 0.3
+		getgenv().Wallhop_Config.flickDuration = 0.25
+		getgenv().Wallhop_Config.flickAngle    = 60
+	else
+		if wallhopMode == "SLOW" then
+			wallhopMode = "NONE"
+			getgenv().Wallhop_Config.autoWallHop = false
+		end
+	end
+end)
+
+createToggleRow(mainPage, "Tool Dịch Chuyển (Click TP)", 98, function(isOn)
+	tpToolEnabled = isOn
+	if isOn then giveTeleportTool() else removeTeleportTool() end
+end)
+
+-- ==========================================
+-- TAB 2: NHẠC NỀN (DANH SÁCH 16 BÀI)
+-- ==========================================
+createActionRow(musicPage, "Trạng thái: Tắt / Dừng Nhạc", "Dừng", 10, function()
+	bgMusic:Stop()
+end)
+
+createInputRow(musicPage, "Âm lượng nhạc (0 - 5):", 1, 50, function(box)
+	local v = tonumber(box.Text)
+	if v and v >= 0 and v <= 5 then
+		bgMusic.Volume = v
+	else
+		box.Text = tostring(bgMusic.Volume)
+	end
+end)
+
+createSectionTitle(musicPage, "🎧 DANH SÁCH NHẠC (BẤM ĐỂ PHÁT)", 92)
+
+for idx, track in ipairs(MUSIC_LIST) do
+	local yPos = 114 + (idx - 1) * 40
+	createActionRow(musicPage, idx .. ". " .. track.name, "Phát", yPos, function(btn)
+		bgMusic:Stop()
+		bgMusic.SoundId = "rbxassetid://" .. track.id
+		bgMusic:Play()
+		btn.Text = "Đang phát"
+		task.delay(1.5, function()
+			if btn then btn.Text = "Phát" end
+		end)
+	end)
+end
+
+-- ==========================================
+-- TAB 3: CÀI ĐẶT (ESP + CHỈNH MÀU + SCRIPTS + NHÂN VẬT)
+-- ==========================================
+createSectionTitle(settingsPage, "👁️ ESP NGƯỜI CHƠI", 6)
+
+createToggleRow(settingsPage, "ESP Highlight (Tô sáng người)", 28, function(isOn)
+	espConfig.highlight = isOn
+end)
+
+createToggleRow(settingsPage, "ESP Box (Khung vuông)", 70, function(isOn)
+	espConfig.box = isOn
+end)
+
+createToggleRow(settingsPage, "ESP Thanh Máu (Health Bar)", 112, function(isOn)
+	espConfig.health = isOn
+end)
+
+createToggleRow(settingsPage, "ESP Dây (Tracer kẻ chân)", 154, function(isOn)
+	espConfig.tracer = isOn
+end)
+
+-- Hàng chọn màu ESP (Box, Dây, Highlight)
+local colorRow = Instance.new("Frame")
+colorRow.Size = UDim2.new(1, -20, 0, 42)
+colorRow.Position = UDim2.new(0, 10, 0, 196)
+colorRow.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+colorRow.BackgroundTransparency = 0.62
+colorRow.ZIndex = 5
+colorRow.Parent = settingsPage
+Instance.new("UICorner", colorRow).CornerRadius = UDim.new(0, 7)
+
+local colorStroke = Instance.new("UIStroke")
+colorStroke.Color = Color3.fromRGB(110, 110, 130)
+colorStroke.Thickness = 0.8
+colorStroke.Transparency = 0.65
+colorStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+colorStroke.Parent = colorRow
+
+local colorLbl = Instance.new("TextLabel")
+colorLbl.Size = UDim2.new(0, 82, 1, 0)
+colorLbl.Position = UDim2.new(0, 10, 0, 0)
+colorLbl.BackgroundTransparency = 1
+colorLbl.Text = "Màu ESP:"
+colorLbl.TextColor3 = Color3.fromRGB(250, 250, 255)
+colorLbl.Font = Enum.Font.GothamSemibold
+colorLbl.TextSize = 12
+colorLbl.TextXAlignment = Enum.TextXAlignment.Left
+colorLbl.ZIndex = 6
+colorLbl.Parent = colorRow
+
+local PALETTE = {
+	{ name = "Đỏ",   rgb = Color3.fromRGB(235, 50, 70),   rainbow = false },
+	{ name = "Lục",  rgb = Color3.fromRGB(45, 225, 95),   rainbow = false },
+	{ name = "Lam",  rgb = Color3.fromRGB(45, 165, 255),  rainbow = false },
+	{ name = "Vàng", rgb = Color3.fromRGB(255, 215, 45),  rainbow = false },
+	{ name = "Hồng", rgb = Color3.fromRGB(255, 85, 200),  rainbow = false },
+	{ name = "Tím",  rgb = Color3.fromRGB(165, 75, 255),  rainbow = false },
+	{ name = "Trắng",rgb = Color3.fromRGB(255, 255, 255), rainbow = false },
+	{ name = "RGB",  rgb = Color3.fromRGB(255, 255, 255), rainbow = true  },
+}
+
+for i, col in ipairs(PALETTE) do
+	local swatch = Instance.new("TextButton")
+	swatch.Size = UDim2.new(0, 20, 0, 20)
+	swatch.Position = UDim2.new(0, 78 + (i - 1) * 26, 0.5, -10)
+	swatch.BackgroundColor3 = col.rgb
+	swatch.Text = col.rainbow and "🌈" or ""
+	swatch.TextSize = 11
+	swatch.ZIndex = 6
+	swatch.Parent = colorRow
+	Instance.new("UICorner", swatch).CornerRadius = UDim.new(1, 0)
+
+	local sStroke = Instance.new("UIStroke")
+	sStroke.Color = Color3.fromRGB(255, 255, 255)
+	sStroke.Thickness = 1
+	sStroke.Parent = swatch
+
+	swatch.MouseButton1Click:Connect(function()
+		espConfig.rainbow = col.rainbow
+		if not col.rainbow then
+			espConfig.color = col.rgb
+		end
+	end)
+end
+
+-- Nhóm 2: Mở Script Ngoài & Tool
+createSectionTitle(settingsPage, "📜 MỞ SCRIPT & TOOL", 246)
+
+createActionRow(settingsPage, "Mở Infinite Yield (Admin)", "Mở", 268, function(btn)
+	btn.Text = "Đang mở..."
+	task.spawn(function()
+		pcall(function()
+			loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+		end)
+	end)
+	task.delay(1, function() if btn then btn.Text = "Mở" end end)
+end)
+
+createActionRow(settingsPage, "Mở Dark Dex (Soi Game)", "Mở", 310, function(btn)
+	btn.Text = "Đang mở..."
+	task.spawn(function()
+		pcall(function()
+			loadstring(game:HttpGet("https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua"))()
+		end)
+	end)
+	task.delay(1, function() if btn then btn.Text = "Mở" end end)
+end)
+
+createActionRow(settingsPage, "Cấp Tool Jerk (Chuyển động tay)", "Lấy", 352, function(btn)
+	giveJerkTool()
+	btn.Text = "Đã lấy"
+	task.delay(1, function() if btn then btn.Text = "Lấy" end end)
+end)
+
+-- Nhóm 3: Nhân vật & Giao diện
+createSectionTitle(settingsPage, "⚙️ NHÂN VẬT & GIAO DIỆN", 396)
+
+createToggleRow(settingsPage, "Rung Camera theo Wallhop (Real)", 418, function(isOn)
+	cameraFlickMode = isOn
+end)
+
+createToggleRow(settingsPage, "Noclip (Xuyên Tường)", 460, function(isOn)
+	noclipEnabled = isOn
+end)
+
+createToggleRow(settingsPage, "Bật / Tắt Bay (Fly)", 502, function(isOn)
+	flyEnabled = isOn
+	if isOn then startFly() else stopFly() end
+end)
+
+createInputRow(settingsPage, "Tốc độ bay (Fly Speed):", flySpeed, 544, function(box)
+	local val = tonumber(box.Text)
+	if val and val > 0 and val <= 500 then flySpeed = val else box.Text = tostring(flySpeed) end
+end)
+
+createInputRow(settingsPage, "Chỉnh lực nhảy (Mặc định 50):", customJumpPower, 586, function(box)
+	local val = tonumber(box.Text)
+	if val and val >= 0 and val <= 500 then customJumpPower = val; jumpLockEnabled = true else box.Text = tostring(customJumpPower) end
+end)
+
+createInputRow(settingsPage, "Tốc độ đóng/mở menu (s):", tweenSpeed, 628, function(box)
+	local val = tonumber(box.Text)
+	if val and val >= 0 and val <= 5 then tweenSpeed = val else box.Text = tostring(tweenSpeed) end
+end)
+
+-- ==========================================
+-- TAB 4: ABOUT SCRIPT (TIKTOK: NAM H4K VN 🇻🇳)
+-- ==========================================
+local aboutCard = Instance.new("Frame")
+aboutCard.Size = UDim2.new(1, -20, 0, 185)
+aboutCard.Position = UDim2.new(0, 10, 0, 12)
+aboutCard.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+aboutCard.BackgroundTransparency = 0.55
+aboutCard.ZIndex = 5
+aboutCard.Parent = aboutPage
+Instance.new("UICorner", aboutCard).CornerRadius = UDim.new(0, 8)
+
+local aboutStroke = Instance.new("UIStroke")
+aboutStroke.Color = Color3.fromRGB(220, 45, 65)
+aboutStroke.Thickness = 1
+aboutStroke.Transparency = 0.4
+aboutStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+aboutStroke.Parent = aboutCard
+
+local aboutHeader = Instance.new("TextLabel")
+aboutHeader.Size = UDim2.new(1, -20, 0, 32)
+aboutHeader.Position = UDim2.new(0, 10, 0, 10)
+aboutHeader.BackgroundTransparency = 1
+aboutHeader.Text = "Bảo Nam Dz Hub"
+aboutHeader.TextColor3 = Color3.fromRGB(255, 255, 255)
+aboutHeader.Font = Enum.Font.Arcade
+aboutHeader.TextSize = 20
+aboutHeader.ZIndex = 6
+aboutHeader.Parent = aboutCard
+
+local tiktokLabel = Instance.new("TextLabel")
+tiktokLabel.Size = UDim2.new(1, -20, 0, 28)
+tiktokLabel.Position = UDim2.new(0, 10, 0, 50)
+tiktokLabel.BackgroundTransparency = 1
+tiktokLabel.Text = "Tiktok: Nam H4K VN 🇻🇳"
+tiktokLabel.TextColor3 = Color3.fromRGB(255, 215, 75)
+tiktokLabel.Font = Enum.Font.GothamBold
+tiktokLabel.TextSize = 15
+tiktokLabel.ZIndex = 6
+tiktokLabel.Parent = aboutCard
+
+local descLabel = Instance.new("TextLabel")
+descLabel.Size = UDim2.new(1, -24, 0, 44)
+descLabel.Position = UDim2.new(0, 12, 0, 82)
+descLabel.BackgroundTransparency = 1
+descLabel.Text = "Auto Wallhop (Nhanh & Tự nhiên), Full ESP tùy chỉnh màu, Click TP, Fly, Noclip & Kho Nhạc Nền."
+descLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+descLabel.Font = Enum.Font.Gotham
+descLabel.TextSize = 11
+descLabel.TextWrapped = true
+descLabel.ZIndex = 6
+descLabel.Parent = aboutCard
+
+local copyTiktokBtn = Instance.new("TextButton")
+copyTiktokBtn.Size = UDim2.new(0, 160, 0, 30)
+copyTiktokBtn.Position = UDim2.new(0.5, -80, 0, 138)
+copyTiktokBtn.BackgroundColor3 = Color3.fromRGB(220, 45, 65)
+copyTiktokBtn.BackgroundTransparency = 0.15
+copyTiktokBtn.Text = "Copy Tên TikTok"
+copyTiktokBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+copyTiktokBtn.Font = Enum.Font.GothamBold
+copyTiktokBtn.TextSize = 12
+copyTiktokBtn.ZIndex = 6
+copyTiktokBtn.Parent = aboutCard
+Instance.new("UICorner", copyTiktokBtn).CornerRadius = UDim.new(0, 6)
+
+copyTiktokBtn.MouseButton1Click:Connect(function()
+	if setclipboard then
+		setclipboard("Nam H4K VN")
+		copyTiktokBtn.Text = "Đã Copy!"
+		task.delay(1.5, function()
+			if copyTiktokBtn then copyTiktokBtn.Text = "Copy Tên TikTok" end
+		end)
+	end
+end)
+
+-- Thu gọn / mở rộng menu
+toggleMenuBtn.MouseButton1Click:Connect(function()
+	menuOpen = not menuOpen
+	toggleMenuBtn.Text = menuOpen and "-" or "+"
+	local targetSize = menuOpen and UDim2.new(0, MENU_WIDTH, 0, MENU_HEIGHT) or UDim2.new(0, MENU_WIDTH, 0, BAR_HEIGHT)
+	TweenService:Create(mainFrame, TweenInfo.new(tweenSpeed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = targetSize }):Play()
+end)
+
+-- ==========================================
+-- 5. HỆ THỐNG RENDER ESP + ĐỔI MÀU ĐỒNG BỘ
+-- ==========================================
+local espContainer = Instance.new("Folder")
+espContainer.Name = "ESP_Elements"
+espContainer.Parent = screenGui
+
+local espObjects = {}
+
+local function removePlayerESP(plr)
+	local data = espObjects[plr]
+	if data then
+		if data.highlight then data.highlight:Destroy() end
+		if data.box then data.box:Destroy() end
+		if data.hpBg then data.hpBg:Destroy() end
+		if data.tracer then data.tracer:Destroy() end
+		espObjects[plr] = nil
+	end
+end
+
+local function getOrCreateESP(plr)
+	if espObjects[plr] then return espObjects[plr] end
+
+	local hl = Instance.new("Highlight")
+	hl.Name = "ESP_HL_" .. plr.Name
+	hl.FillColor = espConfig.color
+	hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+	hl.FillTransparency = 0.55
+	hl.OutlineTransparency = 0
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Enabled = false
+	hl.Parent = espContainer
+
+	local box = Instance.new("Frame")
+	box.BackgroundTransparency = 1
+	box.BorderSizePixel = 0
+	box.Visible = false
+	box.ZIndex = 1
+	box.Parent = espContainer
+
+	local boxStroke = Instance.new("UIStroke")
+	boxStroke.Color = espConfig.color
+	boxStroke.Thickness = 1.4
+	boxStroke.Parent = box
+
+	local hpBg = Instance.new("Frame")
+	hpBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+	hpBg.BorderSizePixel = 0
+	hpBg.Visible = false
+	hpBg.ZIndex = 1
+	hpBg.Parent = espContainer
+
+	local hpFill = Instance.new("Frame")
+	hpFill.Name = "Fill"
+	hpFill.AnchorPoint = Vector2.new(0, 1)
+	hpFill.Position = UDim2.new(0, 0, 1, 0)
+	hpFill.Size = UDim2.new(1, 0, 1, 0)
+	hpFill.BackgroundColor3 = Color3.fromRGB(45, 220, 90)
+	hpFill.BorderSizePixel = 0
+	hpFill.Parent = hpBg
+
+	local tracer = Instance.new("Frame")
+	tracer.AnchorPoint = Vector2.new(0.5, 0.5)
+	tracer.BackgroundColor3 = espConfig.color
+	tracer.BackgroundTransparency = 0.2
+	tracer.BorderSizePixel = 0
+	tracer.Visible = false
+	tracer.ZIndex = 1
+	tracer.Parent = espContainer
+
+	espObjects[plr] = {
+		highlight = hl,
+		box       = box,
+		boxStroke = boxStroke,
+		hpBg      = hpBg,
+		hpFill    = hpFill,
+		tracer    = tracer,
+	}
+	return espObjects[plr]
+end
+
+Players.PlayerRemoving:Connect(removePlayerESP)
+
+RunService.RenderStepped:Connect(function()
+	local anyESP = espConfig.highlight or espConfig.box or espConfig.health or espConfig.tracer
+	local viewportSize = camera.ViewportSize
+	local bottomCenter = Vector2.new(viewportSize.X / 2, viewportSize.Y)
+
+	-- Tính màu ESP hiện tại (Màu tĩnh hoặc Cầu vồng RGB)
+	local activeColor = espConfig.rainbow and Color3.fromHSV((os.clock() * 0.35) % 1, 0.9, 1) or espConfig.color
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+			if anyESP and char and hrp and hum and hum.Health > 0 then
+				local data = getOrCreateESP(plr)
+
+				-- Đồng bộ màu cho Highlight, Box và Dây Tracer
+				data.highlight.FillColor = activeColor
+				data.boxStroke.Color     = activeColor
+				data.tracer.BackgroundColor3 = activeColor
+
+				if espConfig.highlight then
+					data.highlight.Adornee = char
+					data.highlight.Enabled = true
+				else
+					data.highlight.Enabled = false
+				end
+
+				local rootPos, onScreen = camera:WorldToViewportPoint(hrp.Position)
+				if onScreen and rootPos.Z > 0 then
+					local topPos = camera:WorldToViewportPoint(hrp.Position + Vector3.new(0, 2.7, 0))
+					local botPos = camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3.1, 0))
+					local height = math.abs(botPos.Y - topPos.Y)
+					local width  = height * 0.58
+					local leftX  = rootPos.X - width / 2
+					local topY   = topPos.Y
+
+					if espConfig.box then
+						data.box.Position = UDim2.fromOffset(leftX, topY)
+						data.box.Size     = UDim2.fromOffset(width, height)
+						data.box.Visible  = true
+					else
+						data.box.Visible = false
+					end
+
+					if espConfig.health then
+						local hpRatio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+						data.hpBg.Position   = UDim2.fromOffset(leftX - 6, topY)
+						data.hpBg.Size       = UDim2.fromOffset(3, height)
+						data.hpFill.Size     = UDim2.new(1, 0, hpRatio, 0)
+						data.hpFill.BackgroundColor3 = Color3.fromHSV(hpRatio * 0.33, 0.85, 0.95)
+						data.hpBg.Visible    = true
+					else
+						data.hpBg.Visible = false
+					end
+
+					if espConfig.tracer then
+						local targetPt = Vector2.new(botPos.X, botPos.Y)
+						local diff     = targetPt - bottomCenter
+						local dist     = diff.Magnitude
+						local midPt    = (bottomCenter + targetPt) / 2
+						local angle    = math.deg(math.atan2(diff.Y, diff.X))
+
+						data.tracer.Position = UDim2.fromOffset(midPt.X, midPt.Y)
+						data.tracer.Size     = UDim2.fromOffset(dist, 1.4)
+						data.tracer.Rotation = angle
+						data.tracer.Visible  = true
+					else
+						data.tracer.Visible = false
+					end
+				else
+					data.box.Visible    = false
+					data.hpBg.Visible   = false
+					data.tracer.Visible = false
+				end
+			else
+				if espObjects[plr] then
+					espObjects[plr].highlight.Enabled = false
+					espObjects[plr].box.Visible       = false
+					espObjects[plr].hpBg.Visible      = false
+					espObjects[plr].tracer.Visible    = false
+				end
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- 6. VÒNG LẶP NOCLIP, FLY & JUMPPOWER
+-- ==========================================
+RunService.Stepped:Connect(function()
+	local char = player.Character
+	if not char then return end
+
+	if noclipEnabled then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") and part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+
+	if jumpLockEnabled then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.UseJumpPower = true
+			hum.JumpPower = customJumpPower
+		end
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if flyEnabled and flyBV and flyBG then
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and hrp then
+			flyBG.CFrame = camera.CFrame
+			local moveDir = hum.MoveDirection
+			if moveDir.Magnitude > 0 then
+				local camCF = camera.CFrame
+				local forward = camCF.LookVector
+				local right = camCF.RightVector
+				local flatForward = Vector3.new(forward.X, 0, forward.Z).Unit
+				local flatRight = Vector3.new(right.X, 0, right.Z).Unit
+
+				local fDot = moveDir:Dot(flatForward)
+				local rDot = moveDir:Dot(flatRight)
+				flyBV.Velocity = (forward * fDot + right * rDot) * flySpeed
+			else
+				flyBV.Velocity = Vector3.new(0, 0, 0)
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- 7. LOGIC AUTO WALLHOP + REAL CAMERA FLICK
+-- ==========================================
+local character, humanoid, hrp
+local lastJumpTime = 0
+local flick = { active = false, t = 0, baseYaw = 0, lastCamOffset = 0 }
+
+local rayParams = RaycastParams.new()
+do
+	local ok, ft = pcall(function() return Enum.RaycastFilterType.Exclude end)
+	rayParams.FilterType = ok and ft or Enum.RaycastFilterType.Blacklist
+	rayParams.IgnoreWater = true
+end
+
+local RAY_DIRS = {}
+for i = 0, getgenv().Wallhop_Config.directions - 1 do
+	local a = (i / getgenv().Wallhop_Config.directions) * math.pi * 2
+	RAY_DIRS[i + 1] = Vector3.new(math.cos(a), 0, math.sin(a))
+end
+
+local function normalizeAngle(a) return (a + math.pi) % (2 * math.pi) - math.pi end
+local function getYaw(cf) local l = cf.LookVector return math.atan2(-l.X, -l.Z) end
+local function smoothstep(s) s = math.clamp(s, 0, 1) return s * s * (3 - 2 * s) end
+
+local function setYawAbsolute(yaw)
+	local cf, pos = hrp.CFrame, hrp.CFrame.Position
+	local delta = normalizeAngle(yaw - getYaw(cf))
+	if math.abs(delta) < 1e-4 then return end
+	local lv, av = hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity
+	hrp.CFrame = CFrame.new(pos) * CFrame.Angles(0, delta, 0) * (cf - pos)
+	hrp.AssemblyLinearVelocity  = lv
+	hrp.AssemblyAngularVelocity = av
+end
+
+local function getFeetY()
+	return hrp.Position.Y - hrp.Size.Y * 0.5 - (humanoid.HipHeight or 0)
+end
+
+local function isWallHit(result)
+	if not result or not result.Instance or not result.Instance.CanCollide then
+		return false
+	end
+	if getgenv().Wallhop_Config.requireVertical and math.abs(result.Normal.Y) >= 0.35 then
+		return false
+	end
+	return true
+end
+
+local function findSeam()
+	local origin = hrp.Position
+	local feetY  = getFeetY()
+	local halfBand = getgenv().Wallhop_Config.sampleBand
+	local n        = getgenv().Wallhop_Config.sampleCount
+	local step     = (halfBand * 2) / (n - 1)
+
+	for _, dir in ipairs(RAY_DIRS) do
+		local prevPart, prevY = nil, nil
+		for k = 1, n do
+			local y = feetY - halfBand + step * (k - 1)
+			local o = Vector3.new(origin.X, y, origin.Z)
+			local r = Workspace:Raycast(o, dir * getgenv().Wallhop_Config.wallCheckDistance, rayParams)
+			if isWallHit(r) then
+				local part = r.Instance
+				if prevPart and part ~= prevPart then
+					local seamY = (prevY + y) * 0.5
+					if math.abs(seamY - feetY) <= getgenv().Wallhop_Config.seamTolerance then
+						return true
+					end
+				end
+				prevPart = part
+				prevY    = y
+			else
+				prevPart, prevY = nil, nil
+			end
+		end
+	end
+	return false
+end
+
+local function startFlick()
+	if flick.active then return end
+	flick.active        = true
+	flick.t             = 0
+	flick.baseYaw       = getYaw(hrp.CFrame)
+	flick.lastCamOffset = 0
+	humanoid.AutoRotate = false
+end
+
+local function updateFlick(dt)
+	if not flick.active then return end
+	flick.t = flick.t + dt
+	local a = math.clamp(flick.t / getgenv().Wallhop_Config.flickDuration, 0, 1)
+	local angle = math.rad(getgenv().Wallhop_Config.flickAngle)
+
+	local offset
+	if a < 1/3 then
+		offset = -angle * smoothstep(a * 3)
+	elseif a < 2/3 then
+		offset = -angle + (2 * angle) * smoothstep((a - 1/3) * 3)
+	else
+		offset = angle - angle * smoothstep((a - 2/3) * 3)
+	end
+
+	setYawAbsolute(flick.baseYaw + offset)
+
+	if cameraFlickMode and camera then
+		local camDelta = offset - flick.lastCamOffset
+		camera.CFrame = camera.CFrame * CFrame.Angles(0, camDelta, 0)
+		flick.lastCamOffset = offset
+	end
+
+	if a >= 1 then
+		flick.active = false
+		if cameraFlickMode and camera and flick.lastCamOffset ~= 0 then
+			camera.CFrame = camera.CFrame * CFrame.Angles(0, -flick.lastCamOffset, 0)
+			flick.lastCamOffset = 0
+		end
+		setYawAbsolute(flick.baseYaw)
+		humanoid.AutoRotate = true
+	end
+end
+
+local function onCharacter(char)
+	character = char
+	humanoid  = char:WaitForChild("Humanoid")
+	hrp       = char:WaitForChild("HumanoidRootPart")
+
+	rayParams.FilterDescendantsInstances = { char }
+	flick.active        = false
+	flick.lastCamOffset = 0
+	lastJumpTime        = 0
+
+	task.wait(0.2)
+	if tpToolEnabled then giveTeleportTool() end
+	if flyEnabled then startFly() end
+end
+
+player.CharacterAdded:Connect(onCharacter)
+if player.Character then onCharacter(player.Character) end
+
+RunService.RenderStepped:Connect(function(dt)
+	if not hrp or not humanoid or humanoid.Health <= 0 then return end
+
+	updateFlick(dt)
+
+	if not getgenv().Wallhop_Config.autoWallHop then return end
+	if flick.active then return end
+	if os.clock() - lastJumpTime < getgenv().Wallhop_Config.jumpCooldown then return end
+	if humanoid.FloorMaterial ~= Enum.Material.Air then return end
+
+	local state = humanoid:GetState()
+	if state == Enum.HumanoidStateType.Climbing
+		or state == Enum.HumanoidStateType.Swimming then
+		return
+	end
+
+	if not findSeam() then return end
+
+	lastJumpTime = os.clock()
+	startFlick()
+	humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+end)
